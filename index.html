@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Kai Kanban — HermKai Task Board</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --navy:#060F1E;--navy2:#0A1628;--navy3:#0C2452;--navy4:#0D2D5E;
+    --blue:#0B67BE;--crimson:#CE302C;--lblue:#A5D3E9;--white:#F0F8FF;--muted:#7EB8D9;
+    --green:#22c55e;--amber:#f59e0b;--purple:#8b5cf6;
+  }
+  body{background:var(--navy);color:var(--white);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+
+  /* ── HEADER ── */
+  header{background:rgba(10,22,40,0.97);border-bottom:1px solid rgba(165,211,233,0.12);
+    padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between;
+    position:sticky;top:0;z-index:100;backdrop-filter:blur(20px)}
+  .logo{display:flex;align-items:center;gap:12px}
+  .logo-mark{font-size:22px;font-weight:900;letter-spacing:-1px}
+  .logo-mark span:first-child{color:var(--crimson)}
+  .logo-mark span:last-child{color:var(--white)}
+  .logo-sub{font-size:11px;color:var(--lblue);letter-spacing:1.5px;font-weight:600}
+  .header-actions{display:flex;align-items:center;gap:10px}
+  .btn{border:none;border-radius:8px;padding:7px 16px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+  .btn-primary{background:var(--blue);color:white}
+  .btn-primary:hover{background:#0d7de0;box-shadow:0 0 16px rgba(11,103,190,.4)}
+  .btn-ghost{background:rgba(165,211,233,.08);color:var(--lblue);border:1px solid rgba(165,211,233,.15)}
+  .btn-ghost:hover{background:rgba(165,211,233,.15)}
+  .pill-live{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--green);font-weight:600}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse-dot 2s infinite}
+  @keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.85)}}
+
+  /* ── BOARDS NAV ── */
+  .boards-bar{background:var(--navy2);border-bottom:1px solid rgba(165,211,233,.08);
+    padding:0 24px;display:flex;align-items:center;gap:4px;height:44px;overflow-x:auto}
+  .board-tab{padding:6px 16px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;
+    color:rgba(165,211,233,.5);transition:all .15s;white-space:nowrap;border:none;background:none}
+  .board-tab:hover{color:var(--lblue);background:rgba(165,211,233,.06)}
+  .board-tab.active{background:rgba(11,103,190,.2);color:var(--white);border:1px solid rgba(11,103,190,.3)}
+  .board-count{font-size:11px;margin-left:5px;background:rgba(165,211,233,.12);
+    border-radius:10px;padding:1px 7px;color:var(--muted)}
+
+  /* ── MAIN LAYOUT ── */
+  .main{padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+
+  /* ── ADD TASK BAR ── */
+  .add-task-bar{background:rgba(13,29,62,.6);border:1.5px dashed rgba(165,211,233,.2);
+    border-radius:12px;padding:14px 20px;display:flex;align-items:center;gap:12px;
+    transition:all .2s;cursor:text}
+  .add-task-bar:hover,.add-task-bar:focus-within{border-color:var(--blue);background:rgba(13,29,62,.9);
+    box-shadow:0 0 20px rgba(11,103,190,.15)}
+  .add-task-bar input{background:none;border:none;outline:none;color:var(--white);
+    font-size:14px;flex:1;placeholder-color:var(--muted)}
+  .add-task-bar input::placeholder{color:rgba(165,211,233,.35)}
+  .assignee-select{background:rgba(165,211,233,.08);border:1px solid rgba(165,211,233,.15);
+    color:var(--lblue);border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;outline:none}
+  .add-btn{background:var(--blue);color:white;border:none;border-radius:7px;
+    padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;transition:all .15s;white-space:nowrap}
+  .add-btn:hover{background:#0d7de0;box-shadow:0 0 12px rgba(11,103,190,.4)}
+
+  /* ── KANBAN COLUMNS ── */
+  .kanban-wrap{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;align-items:start}
+  @media(max-width:1200px){.kanban-wrap{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:768px){.kanban-wrap{grid-template-columns:1fr}}
+
+  .col{background:rgba(10,22,40,.7);border:1px solid rgba(165,211,233,.08);border-radius:14px;
+    padding:14px;min-height:200px;transition:all .2s}
+  .col.drag-over{background:rgba(11,103,190,.08);border-color:rgba(11,103,190,.4);
+    box-shadow:inset 0 0 20px rgba(11,103,190,.08)}
+  .col-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .col-title{font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase}
+  .col-badge{font-size:11px;background:rgba(165,211,233,.1);border-radius:10px;
+    padding:2px 8px;color:var(--muted);font-weight:600}
+
+  /* status colours */
+  .col[data-status=triage]   .col-title{color:var(--amber)}
+  .col[data-status=todo]     .col-title{color:var(--muted)}
+  .col[data-status=ready]    .col-title{color:var(--lblue)}
+  .col[data-status=in_progress] .col-title{color:var(--blue)}
+  .col[data-status=blocked]  .col-title{color:var(--crimson)}
+  .col[data-status=done]     .col-title{color:var(--green)}
+
+  .col[data-status=triage]   {border-top:2px solid var(--amber)}
+  .col[data-status=todo]     {border-top:2px solid rgba(126,184,217,.3)}
+  .col[data-status=ready]    {border-top:2px solid var(--lblue)}
+  .col[data-status=in_progress]{border-top:2px solid var(--blue)}
+  .col[data-status=blocked]  {border-top:2px solid var(--crimson)}
+  .col[data-status=done]     {border-top:2px solid var(--green)}
+
+  /* ── TASK CARDS ── */
+  .task-card{background:linear-gradient(135deg,rgba(13,45,94,.7),rgba(11,22,40,.9));
+    border:1px solid rgba(165,211,233,.1);border-radius:10px;padding:13px 14px;
+    margin-bottom:9px;cursor:grab;transition:all .18s;position:relative;overflow:hidden}
+  .task-card::before{content:'';position:absolute;inset:0;background:radial-gradient(
+    circle at 0% 0%,rgba(11,103,190,.08),transparent 60%);pointer-events:none}
+  .task-card:hover{border-color:rgba(11,103,190,.3);box-shadow:0 4px 20px rgba(0,0,0,.4);
+    transform:translateY(-1px)}
+  .task-card.dragging{opacity:.5;transform:rotate(2deg);cursor:grabbing}
+  .task-card.drop-target{border-color:var(--blue);box-shadow:0 0 16px rgba(11,103,190,.3)}
+
+  .task-title{font-size:13px;font-weight:600;line-height:1.4;color:var(--white);margin-bottom:8px}
+  .task-body{font-size:11px;color:rgba(165,211,233,.5);line-height:1.5;margin-bottom:10px;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .task-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+  .assignee-badge{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;
+    padding:3px 9px;border-radius:20px}
+  .assignee-badge.hermkai{background:rgba(11,103,190,.2);color:var(--lblue);border:1px solid rgba(11,103,190,.3)}
+  .assignee-badge.codexkai{background:rgba(139,92,246,.2);color:#c4b5fd;border:1px solid rgba(139,92,246,.3)}
+  .assignee-badge.mackai{background:rgba(34,197,94,.15);color:#86efac;border:1px solid rgba(34,197,94,.2)}
+  .assignee-badge.oraclekai{background:rgba(206,48,44,.15);color:#fca5a5;border:1px solid rgba(206,48,44,.2)}
+  .assignee-dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+  .priority-chip{font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px}
+  .p10{background:rgba(206,48,44,.2);color:#fca5a5;border:1px solid rgba(206,48,44,.3)}
+  .p8,.p7{background:rgba(245,158,11,.15);color:#fcd34d;border:1px solid rgba(245,158,11,.2)}
+  .p6,.p5{background:rgba(165,211,233,.1);color:var(--muted)}
+
+  /* ── TASK PROGRESS ── */
+  .progress-bar{height:2px;background:rgba(165,211,233,.08);border-radius:2px;margin-top:8px;overflow:hidden}
+  .progress-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--blue),var(--lblue));
+    transition:width .4s ease;animation:shimmer 2s infinite linear}
+  @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+  .progress-fill.active{background:linear-gradient(90deg,var(--blue) 0%,var(--lblue) 50%,var(--blue) 100%);
+    background-size:200% 100%}
+
+  /* ── AGENT STATUS STRIP ── */
+  .agents-bar{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+  .agent-node{background:rgba(10,22,40,.8);border:1px solid rgba(165,211,233,.1);border-radius:10px;
+    padding:10px 14px;min-width:160px;flex-shrink:0}
+  .agent-name{font-size:11px;font-weight:700;letter-spacing:.8px;margin-bottom:4px}
+  .agent-status{font-size:11px;color:rgba(165,211,233,.5);display:flex;align-items:center;gap:5px}
+  .agent-dot{width:6px;height:6px;border-radius:50%}
+  .agent-dot.idle{background:rgba(165,211,233,.3)}
+  .agent-dot.working{background:var(--blue);animation:pulse-dot 1.5s infinite}
+  .agent-dot.online{background:var(--green)}
+  .agent-dot.offline{background:rgba(165,211,233,.2)}
+
+  /* ── STATS ROW ── */
+  .stats-row{display:flex;gap:10px;overflow-x:auto}
+  .stat-card{background:rgba(10,22,40,.6);border:1px solid rgba(165,211,233,.08);border-radius:10px;
+    padding:12px 16px;min-width:130px;flex-shrink:0}
+  .stat-num{font-size:24px;font-weight:900;color:var(--white)}
+  .stat-label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.5px;margin-top:2px}
+
+  /* ── MODAL ── */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;
+    display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);
+    opacity:0;pointer-events:none;transition:opacity .2s}
+  .modal-overlay.open{opacity:1;pointer-events:all}
+  .modal{background:var(--navy2);border:1px solid rgba(165,211,233,.15);border-radius:16px;
+    padding:28px;width:520px;max-width:95vw;max-height:80vh;overflow-y:auto;
+    box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .modal h3{font-size:16px;font-weight:700;margin-bottom:6px}
+  .modal-body{font-size:13px;color:rgba(165,211,233,.7);line-height:1.6;margin-bottom:16px}
+  .modal-meta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+  .modal-close{background:rgba(165,211,233,.1);border:1px solid rgba(165,211,233,.15);
+    color:var(--lblue);border-radius:7px;padding:7px 14px;cursor:pointer;font-size:13px;font-weight:600}
+  .modal-dispatch{background:var(--blue);color:white;border:none;border-radius:7px;
+    padding:7px 16px;cursor:pointer;font-size:13px;font-weight:600;
+    box-shadow:0 0 14px rgba(11,103,190,.3)}
+  .modal-actions{display:flex;gap:8px;justify-content:flex-end}
+  .input-field{width:100%;background:rgba(165,211,233,.05);border:1px solid rgba(165,211,233,.12);
+    color:var(--white);border-radius:8px;padding:10px 14px;font-size:13px;outline:none;
+    margin-bottom:12px;resize:vertical}
+  .input-field::placeholder{color:rgba(165,211,233,.3)}
+  .input-field:focus{border-color:var(--blue);box-shadow:0 0 12px rgba(11,103,190,.2)}
+  label{font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:5px}
+
+  /* ── DISPATCH ANIMATION ── */
+  .dispatch-flash{animation:flash-card .6s ease}
+  @keyframes flash-card{0%{box-shadow:0 0 0 rgba(11,103,190,0)}
+    50%{box-shadow:0 0 30px rgba(11,103,190,.5),0 0 60px rgba(11,103,190,.2)}
+    100%{box-shadow:0 0 0 rgba(11,103,190,0)}}
+
+  .toast{position:fixed;bottom:24px;right:24px;background:rgba(10,22,40,.95);
+    border:1px solid rgba(11,103,190,.3);border-radius:10px;padding:12px 18px;
+    font-size:13px;font-weight:600;color:var(--white);z-index:300;
+    transform:translateY(80px);opacity:0;transition:all .3s;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+  .toast.show{transform:translateY(0);opacity:1}
+  .toast .toast-icon{color:var(--green);margin-right:6px}
+
+  ::-webkit-scrollbar{width:4px;height:4px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(165,211,233,.15);border-radius:4px}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-mark"><span>Kai</span><span>Kanban</span></div>
+    <div style="width:1px;height:24px;background:rgba(165,211,233,.15)"></div>
+    <div class="logo-sub">HERMKAI TASK BOARD · v0.12.0</div>
+  </div>
+  <div class="header-actions">
+    <div class="pill-live"><div class="dot"></div>Board Live</div>
+    <button class="btn btn-ghost" onclick="showStats()">Stats</button>
+    <button class="btn btn-primary" onclick="openNewTask()">+ New Task</button>
+  </div>
+</header>
+
+<!-- BOARDS TAB BAR -->
+<div class="boards-bar">
+  <button class="board-tab active" onclick="switchBoard(this,'default')">Default<span class="board-count" id="cnt-default">5</span></button>
+  <button class="board-tab" onclick="switchBoard(this,'kai')">KaiFabric<span class="board-count" id="cnt-kai">0</span></button>
+  <button class="board-tab" onclick="switchBoard(this,'ctsnet')">CTSNet<span class="board-count" id="cnt-ctsnet">0</span></button>
+</div>
+
+<div class="main">
+
+  <!-- AGENT STATUS -->
+  <div class="agents-bar">
+    <div class="agent-node">
+      <div class="agent-name" style="color:var(--lblue)">HermKai</div>
+      <div class="agent-status"><div class="agent-dot online"></div>Online · MacBook</div>
+    </div>
+    <div class="agent-node">
+      <div class="agent-name" style="color:#c4b5fd">codexkai</div>
+      <div class="agent-status"><div class="agent-dot idle"></div>Idle · Codex CLI</div>
+    </div>
+    <div class="agent-node">
+      <div class="agent-name" style="color:#86efac">macKai</div>
+      <div class="agent-status"><div class="agent-dot online"></div>Online · Shell</div>
+    </div>
+    <div class="agent-node">
+      <div class="agent-name" style="color:#fca5a5">oracleKai</div>
+      <div class="agent-status"><div class="agent-dot online"></div>Online · Oracle Cloud</div>
+    </div>
+  </div>
+
+  <!-- ADD TASK BAR -->
+  <div class="add-task-bar" onclick="document.getElementById('quick-input').focus()">
+    <span style="color:rgba(165,211,233,.3);font-size:16px">+</span>
+    <input id="quick-input" placeholder="Drop a task — HermKai picks it up..." 
+           onkeydown="if(event.key==='Enter')quickAdd()"/>
+    <select class="assignee-select" id="quick-assignee">
+      <option value="hermkai">HermKai</option>
+      <option value="codexkai">codexkai</option>
+      <option value="mackai">macKai</option>
+      <option value="oraclekai">oracleKai</option>
+    </select>
+    <button class="add-btn" onclick="quickAdd()">Dispatch →</button>
+  </div>
+
+  <!-- KANBAN BOARD -->
+  <div class="kanban-wrap" id="board">
+    <div class="col" data-status="triage" ondragover="dragOver(event,this)" ondrop="drop(event,this)" ondragleave="dragLeave(this)">
+      <div class="col-header">
+        <span class="col-title">Triage</span>
+        <span class="col-badge" id="cnt-triage">0</span>
+      </div>
+      <div class="col-body" id="col-triage"></div>
+    </div>
+    <div class="col" data-status="todo" ondragover="dragOver(event,this)" ondrop="drop(event,this)" ondragleave="dragLeave(this)">
+      <div class="col-header">
+        <span class="col-title">To Do</span>
+        <span class="col-badge" id="cnt-todo">0</span>
+      </div>
+      <div class="col-body" id="col-todo"></div>
+    </div>
+    <div class="col" data-status="ready" ondragover="dragOver(event,this)" ondrop="drop(event,this)" ondragleave="dragLeave(this)">
+      <div class="col-header">
+        <span class="col-title">Ready</span>
+        <span class="col-badge" id="cnt-ready">5</span>
+      </div>
+      <div class="col-body" id="col-ready"></div>
+    </div>
+    <div class="col" data-status="in_progress" ondragover="dragOver(event,this)" ondrop="drop(event,this)" ondragleave="dragLeave(this)">
+      <div class="col-header">
+        <span class="col-title">In Progress</span>
+        <span class="col-badge" id="cnt-in_progress">0</span>
+      </div>
+      <div class="col-body" id="col-in_progress"></div>
+    </div>
+    <div class="col" data-status="done" ondragover="dragOver(event,this)" ondrop="drop(event,this)" ondragleave="dragLeave(this)">
+      <div class="col-header">
+        <span class="col-title">Done</span>
+        <span class="col-badge" id="cnt-done">0</span>
+      </div>
+      <div class="col-body" id="col-done"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- TASK DETAIL MODAL -->
+<div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3 id="modal-title"></h3>
+    <div class="modal-meta" id="modal-meta"></div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-actions">
+      <button class="modal-close" onclick="closeModal()">Close</button>
+      <button class="modal-close" onclick="blockTask()" style="color:#fca5a5;border-color:rgba(206,48,44,.3)">Block</button>
+      <button class="modal-dispatch" onclick="dispatchTask()">▶ Dispatch Agent</button>
+    </div>
+  </div>
+</div>
+
+<!-- NEW TASK MODAL -->
+<div class="modal-overlay" id="new-modal" onclick="if(event.target===this)closeNewModal()">
+  <div class="modal">
+    <h3 style="margin-bottom:20px">New Task</h3>
+    <label>Title</label>
+    <input class="input-field" id="new-title" placeholder="What should the agent do?"/>
+    <label>Description</label>
+    <textarea class="input-field" id="new-body" rows="3" placeholder="Context, constraints, output format..."></textarea>
+    <label>Assign To</label>
+    <select class="input-field assignee-select" id="new-assignee" style="width:100%;margin-bottom:12px">
+      <option value="hermkai">HermKai</option>
+      <option value="codexkai">codexkai</option>
+      <option value="mackai">macKai</option>
+      <option value="oraclekai">oracleKai</option>
+    </select>
+    <div class="modal-actions">
+      <button class="modal-close" onclick="closeNewModal()">Cancel</button>
+      <button class="modal-dispatch" onclick="createTask()">Create Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"><span class="toast-icon">✓</span><span id="toast-msg"></span></div>
+
+<script>
+const TASKS = [
+  {id:"t_56d1d694",title:"Draft ROK-AF abstract for JACC EP",
+   body:"Write 250-word abstract for ROK-AF 172 procedures paper. 91.7% freedom from AF at 12mo. Follow JACC EP submission guidelines. British surgical voice. No em dashes. GPTZero <20%.",
+   assignee:"hermkai",status:"ready",priority:10},
+  {id:"t_ddec69ff",title:"Generate 3 LinkedIn posts from ROK-AF data",
+   body:"Create 3 LinkedIn posts targeting cardiac surgeons. ROK-AF 172 procedures, 91.7% AF freedom at 12mo. British voice. Each <220 words. No em dashes.",
+   assignee:"hermkai",status:"ready",priority:8},
+  {id:"t_e211bbf6",title:"Pull 5 most overdue ClickUp tasks and triage",
+   body:"Check ClickUp PAFCRABP matrix (list 901709833112) for 5 most overdue A-priority tasks. Summarise what each needs. Post to #hermkai-brain.",
+   assignee:"hermkai",status:"ready",priority:7},
+  {id:"t_9e8e1bbf",title:"Oura ring: pull today sleep + HRV summary",
+   body:"Fetch today Oura ring data. Report: sleep score, HRV trend, readiness score, VO2max if updated. Post to #hermkai-brain Discord.",
+   assignee:"hermkai",status:"ready",priority:6},
+  {id:"t_7d809a58",title:"ORacle CTSNet: add Phase 2 API spec to README",
+   body:"Update oracle-demo GitHub repo README with Phase 2 architecture: CTSNet upload API integration, auto-transcription pipeline, LLM upgrade path (GPT-4o). CTO-facing.",
+   assignee:"codexkai",status:"ready",priority:5},
+];
+
+let tasks = [...TASKS];
+let dragging = null;
+let activeTask = null;
+let nextId = 100;
+
+function priorityClass(p){ return p>=10?'p10':p>=7?'p8':p>=5?'p6':'p5' }
+
+function renderCard(task){
+  const pct = task.status==='in_progress'?Math.floor(30+Math.random()*50):0;
+  return `<div class="task-card" id="card-${task.id}" draggable="true"
+    ondragstart="dragStart(event,'${task.id}')" ondragend="dragEnd(event)"
+    onclick="openTask('${task.id}')">
+    <div class="task-title">${task.title}</div>
+    <div class="task-body">${task.body}</div>
+    <div class="task-meta">
+      <span class="assignee-badge ${task.assignee}"><span class="assignee-dot"></span>${task.assignee}</span>
+      <span class="priority-chip ${priorityClass(task.priority)}">P${task.priority}</span>
+    </div>
+    ${task.status==='in_progress'?`<div class="progress-bar"><div class="progress-fill active" style="width:${pct}%"></div></div>`:''}
+  </div>`;
+}
+
+function renderBoard(){
+  const cols = ['triage','todo','ready','in_progress','done'];
+  cols.forEach(s=>{
+    const el = document.getElementById('col-'+s);
+    const badge = document.getElementById('cnt-'+s);
+    const filtered = tasks.filter(t=>t.status===s);
+    el.innerHTML = filtered.map(renderCard).join('');
+    badge.textContent = filtered.length;
+  });
+  document.getElementById('cnt-default').textContent = tasks.length;
+}
+
+// ── DRAG ──
+function dragStart(e,id){ dragging=id; setTimeout(()=>document.getElementById('card-'+id)?.classList.add('dragging'),0) }
+function dragEnd(e){ document.getElementById('card-'+dragging)?.classList.remove('dragging'); dragging=null }
+function dragOver(e,col){ e.preventDefault(); col.classList.add('drag-over') }
+function dragLeave(col){ col.classList.remove('drag-over') }
+function drop(e,col){
+  e.preventDefault(); col.classList.remove('drag-over');
+  if(!dragging) return;
+  const newStatus = col.dataset.status;
+  const task = tasks.find(t=>t.id===dragging);
+  if(task){ task.status = newStatus; renderBoard(); showToast(`Moved to ${newStatus.replace('_',' ')}`); }
+}
+
+// ── QUICK ADD ──
+function quickAdd(){
+  const title = document.getElementById('quick-input').value.trim();
+  if(!title) return;
+  const assignee = document.getElementById('quick-assignee').value;
+  const id = 't_new_'+nextId++;
+  tasks.unshift({id,title,body:'Task queued via Kai Kanban board.',assignee,status:'ready',priority:5});
+  document.getElementById('quick-input').value='';
+  renderBoard();
+  setTimeout(()=>{ const card=document.getElementById('card-'+id); if(card) card.classList.add('dispatch-flash') },50);
+  showToast(`Task dispatched to ${assignee}`);
+  updateAgentStatus(assignee,'working');
+  setTimeout(()=>updateAgentStatus(assignee,'idle'),4000);
+}
+
+// ── TASK MODAL ──
+function openTask(id){
+  activeTask = tasks.find(t=>t.id===id);
+  if(!activeTask) return;
+  document.getElementById('modal-title').textContent = activeTask.title;
+  document.getElementById('modal-body').textContent = activeTask.body;
+  document.getElementById('modal-meta').innerHTML = `
+    <span class="assignee-badge ${activeTask.assignee}"><span class="assignee-dot"></span>${activeTask.assignee}</span>
+    <span class="priority-chip ${priorityClass(activeTask.priority)}">Priority ${activeTask.priority}</span>
+    <span style="font-size:11px;color:var(--muted);padding:3px 9px;background:rgba(165,211,233,.08);border-radius:10px">${activeTask.status.replace('_',' ')}</span>
+    <span style="font-size:11px;color:var(--muted)">${activeTask.id}</span>`;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); activeTask=null }
+function dispatchTask(){
+  if(!activeTask) return;
+  activeTask.status = 'in_progress';
+  renderBoard();
+  closeModal();
+  showToast(`Dispatched to ${activeTask.assignee}`);
+  updateAgentStatus(activeTask.assignee,'working');
+  setTimeout(()=>{ activeTask&&(activeTask.status='done'); renderBoard(); showToast('Task complete ✓') },5000);
+}
+function blockTask(){
+  if(!activeTask) return;
+  activeTask.status = 'blocked';
+  renderBoard();
+  closeModal();
+  showToast('Task blocked — waiting for input');
+}
+
+// ── NEW TASK MODAL ──
+function openNewTask(){ document.getElementById('new-modal').classList.add('open') }
+function closeNewModal(){ document.getElementById('new-modal').classList.remove('open') }
+function createTask(){
+  const title = document.getElementById('new-title').value.trim();
+  if(!title){ showToast('Title required'); return; }
+  const body = document.getElementById('new-body').value.trim();
+  const assignee = document.getElementById('new-assignee').value;
+  const id = 't_new_'+nextId++;
+  tasks.unshift({id,title,body:body||'No description.',assignee,status:'ready',priority:5});
+  renderBoard();
+  closeNewModal();
+  document.getElementById('new-title').value='';
+  document.getElementById('new-body').value='';
+  setTimeout(()=>{ const c=document.getElementById('card-'+id); if(c) c.classList.add('dispatch-flash') },50);
+  showToast(`Created and dispatched to ${assignee}`);
+}
+
+// ── AGENT STATUS ──
+function updateAgentStatus(name, state){
+  document.querySelectorAll('.agent-node').forEach(n=>{
+    if(n.querySelector('.agent-name').textContent.toLowerCase()===name){
+      const dot = n.querySelector('.agent-dot');
+      const status = n.querySelector('.agent-status');
+      dot.className = 'agent-dot '+state;
+      status.innerHTML = `<div class="agent-dot ${state}"></div>${state==='working'?'Working on task...':state==='idle'?'Idle':'Online'}`;
+    }
+  });
+}
+
+// ── TOAST ──
+function showToast(msg){
+  const t=document.getElementById('toast'); document.getElementById('toast-msg').textContent=msg;
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+function switchBoard(btn, board){
+  document.querySelectorAll('.board-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function showStats(){
+  const done = tasks.filter(t=>t.status==='done').length;
+  const ready = tasks.filter(t=>t.status==='ready').length;
+  showToast(`${tasks.length} total · ${ready} ready · ${done} done`);
+}
+
+// ── INIT ──
+renderBoard();
+
+// Demo: simulate one task in progress
+setTimeout(()=>{
+  tasks[0].status = 'in_progress';
+  renderBoard();
+  updateAgentStatus('hermkai','working');
+},1500);
+setTimeout(()=>{
+  tasks[0].status = 'done';
+  renderBoard();
+  updateAgentStatus('hermkai','online');
+  showToast('HermKai completed: ROK-AF abstract ✓');
+},8000);
+</script>
+</body>
+</html>
