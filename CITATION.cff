@@ -1,0 +1,20 @@
+      cff-version: 1.2.0
+      message: "If you use this software, please cite it using these metadata."
+      type: software
+      title: "Kai Kanban — Multi-agent task board prototype"
+      abstract: "Public non-PHI prototype UI for a HermKai-style multi-agent kanban board."
+      authors:
+        - family-names: Khalpey
+          given-names: Zain
+          email: zain@khalpey.ai
+          affiliation: "John Shufeldt School of Medicine and Medical Engineering, Arizona State University; HonorHealth Cardiac Surgery; Khalpey AI Lab (ATARI AI)"
+      version: 0.1.0
+      date-released: "2026-08-09"
+      url: "https://zkhalpey.github.io/kai-kanban/"
+      repository-code: "https://github.com/zkhalpey/kai-kanban"
+      license: MIT
+      keywords:
+        - kanban
+- multi-agent
+- kai-fabric
+- demo

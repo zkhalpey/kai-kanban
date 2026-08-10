@@ -1,0 +1,26 @@
+{
+  "title": "Kai Kanban \u2014 Multi-agent task board prototype",
+  "description": "Public non-PHI prototype UI for a HermKai-style multi-agent kanban board.",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "mit",
+  "creators": [
+    {
+      "name": "Khalpey, Zain",
+      "affiliation": "Arizona State University; HonorHealth; Khalpey AI Lab (ATARI AI)"
+    }
+  ],
+  "keywords": [
+    "kanban",
+    "multi-agent",
+    "kai-fabric",
+    "demo"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/zkhalpey/kai-kanban",
+      "relation": "isSupplementTo",
+      "resource_type": "software"
+    }
+  ]
+}
